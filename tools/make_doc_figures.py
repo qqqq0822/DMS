@@ -1,4 +1,4 @@
-"""Generate system architecture and YOLO improvement figures for the Word doc."""
+"""Generate system architecture and YOLO improvement figures for the docs."""
 
 from __future__ import annotations
 
@@ -66,53 +66,72 @@ def arrow(ax, x1, y1, x2, y2, dashed=False, color="#334155", rad=0.0):
 
 
 def system_figure() -> Path:
-    fig, ax = plt.subplots(figsize=(18, 10))
-    ax.set_xlim(0, 18)
+    fig, ax = plt.subplots(figsize=(20, 10))
+    ax.set_xlim(0, 20)
     ax.set_ylim(0, 10)
     ax.axis("off")
-    ax.text(9, 9.5, "DMS 系统总体架构", ha="center", va="center",
+    ax.text(10, 9.55, "DMS 系统总体架构", ha="center", va="center",
             fontsize=22, fontweight="bold", color="#0F172A")
 
-    main = [
-        (0.4, 6.0, 2.4, 1.7, "输入", "摄像头 / 视频 / RTSP", "#DBEAFE", "#2563EB"),
-        (3.2, 6.0, 2.4, 1.7, "预处理", "环境光评估\n质量分 Q / 增强回退", "#DCFCE7", "#16A34A"),
-        (6.2, 6.0, 2.8, 1.7, "感知", "FaceMesh / Hands\nYOLO11n + YOLO11s", "#FFEDD5", "#EA580C"),
-        (9.4, 6.0, 2.8, 1.7, "判定", "疲劳 / 分心 / 行为\n心率 / 无反应", "#F3E8FF", "#7C3AED"),
-        (12.6, 6.0, 2.4, 1.7, "告警融合", "优先级 / 迟滞\n冷却 / 质量门控", "#FEE2E2", "#DC2626"),
-        (15.4, 6.0, 2.2, 1.7, "输出", "HUD / Web\nCSV / 截图", "#E0F2FE", "#0284C7"),
-    ]
-    for item in main:
-        box(ax, *item)
-    for i in range(len(main) - 1):
-        x1 = main[i][0] + main[i][2]
-        x2 = main[i + 1][0]
-        arrow(ax, x1 + 0.05, 6.85, x2 - 0.05, 6.85)
+    # 推理侧主流程
+    box(ax, 0.4, 5.6, 2.2, 1.6, "输入", "摄像头 / 视频 / RTSP", "#DBEAFE", "#2563EB")
+    box(ax, 2.9, 5.6, 2.2, 1.6, "预处理", "环境光评估\n质量分 / 增强回退", "#DCFCE7", "#16A34A")
 
-    # ROI cigarette branch
-    box(ax, 6.2, 3.7, 2.8, 1.3, "ROI 香烟分支",
-        "人脸+手部裁剪放大\nYOLO11s (best.pt)", "#FEF3C7", "#D97706", ts=12, bs=8)
-    arrow(ax, 7.6, 5.0, 7.6, 5.95, dashed=True, color="#D97706")
+    # 感知层容器：MediaPipe + 两个 YOLO 分支
+    group = FancyBboxPatch(
+        (5.4, 4.4), 4.6, 4.0,
+        boxstyle="round,pad=0.06,rounding_size=0.18",
+        linewidth=2.0, edgecolor="#EA580C", facecolor="#FFF7ED",
+    )
+    ax.add_patch(group)
+    ax.text(7.7, 8.12, "感知层", ha="center", va="center",
+            fontsize=14, fontweight="bold", color="#EA580C")
 
-    # Training pipeline
+    box(ax, 5.65, 7.25, 4.1, 0.72, "MediaPipe FaceMesh / Hands",
+        "眼部 / 嘴部 / 头姿 / 手部指标", "#FFEDD5", "#EA580C", ts=10, bs=8)
+    box(ax, 5.65, 6.15, 4.1, 0.72, "YOLO11s（ROI 香烟）",
+        "人脸+手部裁剪放大 → 香烟", "#FFEDD5", "#EA580C", ts=10, bs=8)
+    box(ax, 5.65, 5.05, 4.1, 0.72, "YOLO11n（全帧物体）",
+        "手机 / 杯子 / 瓶子", "#FFEDD5", "#EA580C", ts=10, bs=8)
+
+    arrow(ax, 7.7, 7.22, 7.7, 6.90, dashed=True, color="#EA580C")
+    ax.text(7.85, 7.02, "ROI", fontsize=8, color="#EA580C")
+
+    # 判定 / 告警 / 输出
+    box(ax, 10.6, 5.6, 2.4, 1.6, "判定", "疲劳 / 分心 / 行为\n心率 / 突发", "#F3E8FF", "#7C3AED")
+    box(ax, 13.3, 5.6, 2.2, 1.6, "告警融合", "优先级 / 迟滞\n冷却 / 证据链", "#FEE2E2", "#DC2626")
+    box(ax, 15.8, 5.6, 2.0, 1.6, "输出", "HUD / Web\nCSV / 截图", "#E0F2FE", "#0284C7")
+
+    arrow(ax, 2.62, 6.4, 2.88, 6.4)
+    arrow(ax, 5.12, 6.4, 5.38, 6.4)
+    arrow(ax, 10.02, 6.4, 10.58, 6.4)
+    arrow(ax, 13.02, 6.4, 13.28, 6.4)
+    arrow(ax, 15.52, 6.4, 15.78, 6.4)
+
+    # 训练侧
+    ax.text(0.4, 3.15, "训练侧", fontsize=12, fontweight="bold", color="#D97706")
+    ax.text(0.4, 4.25, "推理侧", fontsize=12, fontweight="bold", color="#EA580C")
+
     train = [
-        (0.4, 1.3, 2.5, 1.4, "训练数据", "CigDet / smoke", "#FEF3C7", "#D97706"),
-        (3.3, 1.3, 2.7, 1.4, "预处理 + 增强", "多边形→bbox\nMosaic / MixUp / HSV", "#FEF3C7", "#D97706"),
-        (6.4, 1.3, 2.6, 1.4, "训练", "YOLO11s @640\nbaseline / 增强 / 960", "#FEF3C7", "#D97706"),
-        (9.4, 1.3, 2.6, 1.4, "权重", "best.pt\ncigdet_aug", "#FEF3C7", "#D97706"),
+        (0.4, 1.2, 2.5, 1.3, "训练数据", "CigDet / smoke", "#FEF3C7", "#D97706"),
+        (3.2, 1.2, 2.5, 1.3, "预处理 + 增强", "Mosaic / MixUp / HSV", "#FEF3C7", "#D97706"),
+        (6.0, 1.2, 2.5, 1.3, "训练", "YOLO11s @640\nbaseline / 增强 / 960", "#FEF3C7", "#D97706"),
+        (8.8, 1.2, 2.5, 1.3, "权重", "best.pt\ncigdet_aug", "#FEF3C7", "#D97706"),
     ]
     for item in train:
         box(ax, *item)
     for i in range(len(train) - 1):
-        x1 = train[i][0] + train[i][2]
-        x2 = train[i + 1][0]
-        arrow(ax, x1 + 0.05, 2.0, x2 - 0.05, 2.0)
+        arrow(ax, train[i][0] + train[i][2] + 0.03, 1.85,
+              train[i + 1][0] - 0.03, 1.85, color="#D97706")
 
-    arrow(ax, 11.9, 2.05, 9.0, 4.05, dashed=True, color="#D97706", rad=-0.2)
-    ax.text(0.4, 3.1, "训练侧", fontsize=14, fontweight="bold", color="#D97706")
-    ax.text(0.4, 5.3, "推理侧", fontsize=14, fontweight="bold", color="#EA580C")
+    ax.plot([10.05, 10.05], [2.55, 6.80], linestyle="--",
+            color="#D97706", linewidth=2)
+    arrow(ax, 10.05, 6.80, 9.78, 6.80, color="#D97706")
+    ax.text(10.15, 4.1, "加载权重", fontsize=9, color="#D97706")
+    ax.text(11.6, 1.8, "ROI 放大 = SAHI 思路", fontsize=9, color="#94A3B8")
+    ax.text(18.0, 0.55, "YOLO/CUDA 预热先于 MediaPipe",
+            ha="right", fontsize=8, color="#94A3B8")
 
-    ax.text(16.4, 1.0, "YOLO/CUDA 预热先于 MediaPipe", ha="right",
-            fontsize=9, color="#94A3B8")
     fig.savefig(OUT / "system_architecture.png", dpi=200, bbox_inches="tight")
     plt.close(fig)
     return OUT / "system_architecture.png"
@@ -126,7 +145,6 @@ def yolo_figure() -> Path:
     ax.text(8, 8.55, "YOLO11 结构与本系统改进", ha="center", va="center",
             fontsize=20, fontweight="bold", color="#0F172A")
 
-    # Left: standard YOLO11
     ax.text(3.9, 7.95, "标准 YOLO11", ha="center", fontsize=15,
             fontweight="bold", color="#2563EB")
     left = [
@@ -144,7 +162,6 @@ def yolo_figure() -> Path:
         y2 = left[i + 1][1] + left[i + 1][3]
         arrow(ax, 3.9, y1 - 0.05, 3.9, y2 + 0.05)
 
-    # Right: our improvements
     ax.text(12.2, 7.95, "本系统改进", ha="center", fontsize=15,
             fontweight="bold", color="#D97706")
     ax.text(8.75, 7.2, "训练侧", fontsize=12, fontweight="bold", color="#D97706")
