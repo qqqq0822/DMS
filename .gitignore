@@ -1,0 +1,42 @@
+# Python
+__pycache__/
+*.py[cod]
+*.so
+.venv/
+venv/
+.env
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Data and generated outputs
+data/
+*.mp4
+*.avi
+*.mov
+*.jpg
+*.jpeg
+
+# Model weights (the released cigarette weight is kept)
+*.pt
+!weights/cigdet_aug_best.pt
+yolo11*.pt
+
+# Logs and temporary previews
+*.log
+tmp/
+docs/pdf_preview/
+docs/ppt_preview/
+
+# Locally generated documents
+docs/*.docx
+docs/*.pdf
+docs/*.pptx
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Local overrides
+*.local

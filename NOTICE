@@ -1,0 +1,30 @@
+DMS Demo — Third-Party Notices
+
+Code license: AGPL-3.0 (see LICENSE).
+
+Ultralytics YOLO11
+- Package: ultralytics
+- License: AGPL-3.0
+- https://github.com/ultralytics/ultralytics
+- Commercial use requires an Ultralytics commercial license.
+
+MediaPipe
+- Package: mediapipe
+- License: Apache-2.0
+- https://github.com/google/mediapipe
+
+Datasets (not redistributed in this repository)
+- CigDet (Cigarette Detection) Dataset
+  - DOI: 10.17632/6hyrr8typ7.1
+  - License: CC BY 4.0
+- smoke-uvylj (Roboflow 100)
+  - https://universe.roboflow.com/roboflow-100/smoke-uvylj/dataset/1
+  - Hugging Face mirror: LibreYOLO/smoke-uvylj
+  - License: CC BY 4.0
+
+Demo images
+- docs/figures/web_dashboard.png and docs/figures/smoking_hud.png include
+  sample images used for illustration:
+  - White House official portrait (public domain) for the synthetic fatigue demo.
+  - CigDet sample image (CC BY 4.0) for the smoking demo.
+- These images are not part of the training data distributed in this repository.

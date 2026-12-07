@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DMS 驾驶监控</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="dot"></span> DMS <small>Driver Monitor</small></div>
+    <div class="chips">
+      <span id="chip-driving" class="chip">行驶中</span>
+      <span id="chip-fps" class="chip">FPS --</span>
+      <span id="chip-quality" class="chip">光照 --</span>
+      <span id="chip-calib" class="chip hidden">校准中</span>
+    </div>
+    <div class="actions">
+      <button data-action="toggle_driving">切换行驶/停车</button>
+      <button data-action="calibrate">校准</button>
+      <button data-action="ack">我没事</button>
+      <button data-action="pause" id="btn-pause">暂停</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="video-card">
+      <div id="alert-banner" class="banner normal">正常</div>
+      <img id="live" src="/video" alt="实时画面">
+      <div class="video-foot">
+        <span id="face-state">人脸 --</span>
+        <span id="warn" class="warn"></span>
+        <span id="event-count">0 事件</span>
+      </div>
+    </section>
+
+    <aside class="side">
+      <div class="kpi big">
+        <div class="kpi-head"><span>疲劳指数</span><span id="fatigue-level" class="badge">正常</span></div>
+        <div class="kpi-value"><span id="fatigue-score">0</span><small>/100</small></div>
+        <div class="bar"><i id="fatigue-bar"></i></div>
+        <div class="kpi-sub"><span id="fatigue-msg">正常</span><span id="closed">闭眼 0.0s</span></div>
+      </div>
+
+      <div class="grid2">
+        <div class="kpi"><span class="label">PERCLOS</span><span id="perclos" class="value">0%</span></div>
+        <div class="kpi"><span class="label">EAR</span><span id="ear" class="value">0.00</span></div>
+        <div class="kpi"><span class="label">心率</span><span id="hr" class="value">--</span><small id="hr-q"></small></div>
+        <div class="kpi"><span class="label">分心</span><span id="distraction" class="value">0.0s</span></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">行为</div>
+        <div class="tags">
+          <span id="tag-phone" class="tag">打电话</span>
+          <span id="tag-drink" class="tag">喝水</span>
+          <span id="tag-smoke" class="tag">抽烟</span>
+          <span id="tag-presence" class="tag">离位</span>
+          <span id="tag-emergency" class="tag danger">无反应</span>
+        </div>
+        <div class="panel-sub"><span id="gaze">视线 front</span><span id="yawns">哈欠 0 / 点头 0</span></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">系统</div>
+        <div class="sys-row"><span>光照质量</span><span id="quality">--</span></div>
+        <div class="sys-row"><span>姿态</span><span id="pose">--</span></div>
+        <div class="sys-row"><span>无反应计时</span><span id="still">0.0s</span></div>
+      </div>
+    </aside>
+  </main>
+
+  <section class="lower">
+    <div class="panel chart-panel">
+      <div class="panel-title">实时指标 <span class="muted">最近 30 秒</span></div>
+      <div class="chart-wrap"><canvas id="liveChart"></canvas></div>
+    </div>
+    <div class="panel events-panel">
+      <div class="panel-title">事件日志</div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>时间</th><th>等级</th><th>事件</th><th>证据</th></tr></thead>
+          <tbody id="event-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="lower">
+    <div class="panel chart-panel">
+      <div class="panel-title">
+        <span>训练对比 <span class="muted">baseline vs 增强 vs 小目标</span></span>
+        <select id="train-dataset">
+          <option value="cigdet">cigdet（香烟）</option>
+          <option value="smoke">smoke</option>
+        </select>
+      </div>
+      <div id="train-status" class="muted">尚未训练</div>
+      <div class="chart-wrap"><canvas id="trainChart"></canvas></div>
+      <div id="train-summary" class="train-summary"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">数据增强预览</div>
+      <img id="aug-preview" class="aug" alt="augmentation preview">
+      <div id="aug-empty" class="muted">运行 tools/augment_preview.py 生成</div>
+    </div>
+  </section>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>
