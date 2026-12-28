@@ -63,6 +63,10 @@ class FaceResult:
     pitch: float = 0.0
     roll: float = 0.0
     gaze_zone: str = "unknown"
+    # Baseline-corrected iris offset in units of eye width.
+    # Positive gaze_dx = driver's own left glance; positive gaze_dy = downward.
+    gaze_dx: float = 0.0
+    gaze_dy: float = 0.0
     face_width: float = 1.0
     centroid: Optional[np.ndarray] = None
     head_delta: float = 0.0
@@ -71,15 +75,16 @@ class FaceResult:
 
 
 class FaceAnalyzer:
-    def __init__(self) -> None:
+    def __init__(self, driver_lock=None) -> None:
+        self.driver_lock = driver_lock
         self.face_mesh = mp.solutions.face_mesh.FaceMesh(
             static_image_mode=False,
-            max_num_faces=1,
+            max_num_faces=2 if driver_lock else 1,
             refine_landmarks=True,
             min_detection_confidence=0.5,
             min_tracking_confidence=0.5,
         )
-        self.prev_pose: Optional[Tuple[float, float, float]] = None
+        self.prev_raw_pose: Optional[Tuple[float, float, float]] = None
         self.prev_centroid: Optional[np.ndarray] = None
         self.ema_ear: Optional[float] = None
         self.ema_mar: Optional[float] = None
@@ -87,23 +92,25 @@ class FaceAnalyzer:
         self.pose_calibrating = True
         self.pose_calib_frames = 90  # ~3 s at 30 fps
         self.pose_calib = []
+        self.gaze_calib = []
+        self.gaze_baseline: Optional[Tuple[float, float]] = None
         self.pose_baseline: Optional[Tuple[float, float, float]] = None
 
     # ---- public API ----
-    def process(self, frame_bgr: np.ndarray) -> FaceResult:
+    def process(self, frame_bgr: np.ndarray, t=0.) -> FaceResult:
         h, w = frame_bgr.shape[:2]
         rgb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
         result = self.face_mesh.process(rgb)
 
-        if not result.multi_face_landmarks:
-            self.prev_pose = None
+        candidates = [np.array([(p.x * w, p.y * h) for p in mesh.landmark], dtype=np.float32)
+                      for mesh in result.multi_face_landmarks or []]
+        lm = (self.driver_lock.select(frame_bgr, candidates, t) if self.driver_lock
+              else candidates[0] if candidates else None)
+        if lm is None:
+            self.prev_raw_pose = None
             self.prev_centroid = None
+            self.ema_ear = self.ema_mar = None
             return FaceResult(detected=False)
-
-        lm = np.array(
-            [(p.x * w, p.y * h) for p in result.multi_face_landmarks[0].landmark],
-            dtype=np.float32,
-        )
 
         x1, y1 = lm.min(axis=0)
         x2, y2 = lm.max(axis=0)
@@ -125,14 +132,18 @@ class FaceAnalyzer:
         ear_s, mar_s = self.ema_ear, self.ema_mar
 
         yaw_raw, pitch_raw, roll_raw = self._head_pose(lm)
+        dx_raw, dy_raw = self._iris_offset(lm)
 
         if self.pose_calibrating:
             self.pose_calib.append((yaw_raw, pitch_raw, roll_raw))
+            self.gaze_calib.append((dx_raw, dy_raw))
             if len(self.pose_calib) >= self.pose_calib_frames:
                 arr = np.asarray(self.pose_calib, dtype=np.float32)
                 self.pose_baseline = tuple(
                     float(v) for v in np.median(arr, axis=0)
                 )
+                garr = np.asarray(self.gaze_calib, dtype=np.float32)
+                self.gaze_baseline = tuple(float(v) for v in np.median(garr, axis=0))
                 self.pose_calibrating = False
                 print(
                     "[calibration] head pose baseline "
@@ -156,16 +167,23 @@ class FaceAnalyzer:
         )
 
         head_delta = 0.0
-        if self.prev_pose is not None:
-            py, pp, pr = self.prev_pose
-            head_delta = (abs(yaw - py) + abs(pitch - pp) + abs(roll - pr)) / 3.0
+        # A new calibration origin must not look like physical motion.
+        if self.prev_raw_pose is not None:
+            py, pp, pr = self.prev_raw_pose
+            head_delta = (abs(yaw_raw - py) + abs(pitch_raw - pp) + abs(roll_raw - pr)) / 3.0
 
         face_shift = 0.0
         if self.prev_centroid is not None:
             face_shift = float(np.linalg.norm(centroid - self.prev_centroid) / face_width)
 
-        self.prev_pose = (yaw, pitch, roll)
+        self.prev_raw_pose = (yaw_raw, pitch_raw, roll_raw)
         self.prev_centroid = centroid
+
+        if self.gaze_baseline is not None:
+            gaze_dx = float(dx_raw - self.gaze_baseline[0])
+            gaze_dy = float(dy_raw - self.gaze_baseline[1])
+        else:
+            gaze_dx = gaze_dy = 0.0
 
         return FaceResult(
             detected=True,
@@ -178,7 +196,9 @@ class FaceAnalyzer:
             yaw=float(yaw),
             pitch=float(pitch),
             roll=float(roll),
-            gaze_zone=self._gaze_zone(lm, yaw, pitch),
+            gaze_zone=self._gaze_zone(lm, yaw, pitch, gaze_dx, gaze_dy),
+            gaze_dx=gaze_dx,
+            gaze_dy=gaze_dy,
             face_width=face_width,
             centroid=centroid,
             head_delta=float(head_delta),
@@ -235,26 +255,20 @@ class FaceAnalyzer:
         self.pose_calibrating = True
         self.pose_calib = []
         self.pose_baseline = None
+        self.gaze_calib = []
+        self.gaze_baseline = None
 
     @staticmethod
-    def _gaze_zone(lm: np.ndarray, yaw: float, pitch: float) -> str:
-        # Iris landmarks 468-472 / 473-477 exist when refine_landmarks=True.
-        if lm.shape[0] < 478:
-            if pitch > 20:
-                return "down"
-            if yaw > 25:
-                return "right"
-            if yaw < -25:
-                return "left"
-            return "front"
-
+    def _iris_offset(lm: np.ndarray) -> Tuple[float, float]:
+        """Iris offset relative to eye-corner midpoint, in units of eye width."""
+        if lm is None or lm.shape[0] < 478:
+            return 0.0, 0.0
         right_iris = lm[468:473].mean(axis=0)
         left_iris = lm[473:478].mean(axis=0)
         right_center = (lm[RIGHT_EYE_OUTER] + lm[133]) / 2.0
         left_center = (lm[LEFT_EYE_OUTER] + lm[362]) / 2.0
         right_w = max(float(np.linalg.norm(lm[RIGHT_EYE_OUTER] - lm[133])), 1e-3)
         left_w = max(float(np.linalg.norm(lm[LEFT_EYE_OUTER] - lm[362])), 1e-3)
-
         dx = (
             (right_iris[0] - right_center[0]) / right_w
             + (left_iris[0] - left_center[0]) / left_w
@@ -263,14 +277,34 @@ class FaceAnalyzer:
             (right_iris[1] - right_center[1]) / right_w
             + (left_iris[1] - left_center[1]) / left_w
         ) / 2.0
+        return float(dx), float(dy)
 
-        score_x = 0.65 * (yaw / 45.0) + 0.35 * (dx * 2.0)
-        score_y = 0.50 * (pitch / 35.0) + 0.50 * (dy * 2.0)
-
-        if score_y > 0.45:
+    @staticmethod
+    def _gaze_zone(
+        lm: np.ndarray,
+        yaw: float,
+        pitch: float,
+        gaze_dx: Optional[float] = None,
+        gaze_dy: Optional[float] = None,
+    ) -> str:
+        # Left/right follow the DRIVER'S OWN body direction:
+        # landmark 263 (driver's left eye) sits at larger image x, so nose/iris
+        # moving toward +x (positive yaw / positive dx) means driver looks LEFT.
+        if gaze_dx is None or gaze_dy is None:
+            gaze_dx, gaze_dy = FaceAnalyzer._iris_offset(lm)
+        score_y = 0.50 * (pitch / 35.0) + 1.2 * gaze_dy
+        if score_y > 0.50:
             return "down"
-        if score_x > 0.45:
-            return "right"
-        if score_x < -0.45:
+        if lm is None or lm.shape[0] < 478:
+            if yaw > 20:
+                return "left"
+            if yaw < -20:
+                return "right"
+            return "front"
+
+        score_left = 0.50 * (yaw / 25.0) + 2.5 * gaze_dx
+        if score_left > 0.32:
             return "left"
+        if score_left < -0.32:
+            return "right"
         return "front"

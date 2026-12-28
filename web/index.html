@@ -7,97 +7,259 @@
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand"><span class="dot"></span> DMS <small>Driver Monitor</small></div>
-    <div class="chips">
-      <span id="chip-driving" class="chip">行驶中</span>
-      <span id="chip-fps" class="chip">FPS --</span>
-      <span id="chip-quality" class="chip">光照 --</span>
-      <span id="chip-calib" class="chip hidden">校准中</span>
-    </div>
+<svg aria-hidden="true" style="display:none"><symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 9V5q0-2 2-2h4m6 0h4q2 0 2 2v4m0 6v4q0 2-2 2h-4m-6 0H5q-2 0-2-2v-4 M5 12Q12 3 19 12Q12 21 5 12ZM14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></symbol>
+<symbol id="i-monitor" viewBox="0 0 24 24"><path d="M3 4h18v13H3zM8 21h8m-4-4v4M6 11h3l2-4 3 7 2-3h2"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18M7 16l4-6 4 3 6-8"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><path d="M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-2a8 6 0 0 1 16 0v2"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+<symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V3M6 9l6-6 6 6M3 15v4q0 2 2 2h14q2 0 2-2v-4"/></symbol>
+<symbol id="i-spark" viewBox="0 0 24 24"><path d="M10 4Q10 12 2 13Q10 14 10 22Q11 14 18 13Q11 12 10 4ZM19 2v6m-3-3h6"/></symbol>
+<symbol id="i-camera" viewBox="0 0 24 24"><path d="M3 5h12v14H3zM15 10l6-4v12l-6-4"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></symbol>
+<symbol id="i-full" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 1 7M3 4v6h6"/></symbol>
+<symbol id="i-car" viewBox="0 0 24 24"><path d="M3 17v-5l3-7h12l3 7v5H3ZM3 11h18M6 14h2m8 0h2M5 17v3m14-3v3"/></symbol>
+<symbol id="i-ok" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 12l3 3 5-6"/></symbol>
+<symbol id="i-pulse" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12Q12-3 22 12Q12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2"/></symbol>
+<symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 21 4 13C-3 5 7 0 12 7 17 0 27 5 20 13ZM3 12h5l2-3 3 6 2-3h6"/></symbol>
+<symbol id="i-phone" viewBox="0 0 24 24"><path d="M5 3h4l2 5-3 2q2 5 6 6l2-3 5 2v4q0 3-5 2Q5 18 3 7q-1-4 2-4Z"/></symbol>
+<symbol id="i-smartphone" viewBox="0 0 24 24"><rect x="5.5" y="2" width="13" height="20" rx="2.5"/><path d="M10 5h4m-3 14h2"/></symbol>
+<symbol id="i-drink" viewBox="0 0 24 24"><path d="M5 7h14l-2 15H7ZM4 7h16M12 7l2-5h4M7 12q3-2 6 0t5 0"/></symbol>
+<symbol id="i-smoke" viewBox="0 0 24 24"><path d="M2 15h16v4H2zM14 15v4m7-4v4m-1-7c0-7-7-2-7-9m3 0c0 3 6 1 6 7"/></symbol>
+<symbol id="i-seat" viewBox="0 0 24 24"><path d="M5 3h4v5H5zM5 10l2 9h12v-4H11l-1-5zM9 22h8"/></symbol>
+<symbol id="i-alarm" viewBox="0 0 24 24"><path d="M12 3 1.8 21h20.4ZM12 9v5m0 3v.2"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M8 5h13M8 12h13M8 19h13M3 5h.5M3 12h.5M3 19h.5"/></symbol>
+<symbol id="i-target" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 1v5m0 12v5M1 12h5m12 0h5M13 12a1 1 0 1 1-2 0 1 1 0 1 1 2 0"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M5 3h14v18H5zM10 9l5 3-5 3Z"/></symbol></svg>
+<header><div class="wrap nav">
+  <div class="brand"><i><svg class="ico" aria-hidden="true"><use href="#i-scan"/></svg></i>DMS <span>驾驶员监测系统</span></div>
+  <nav><button id="nav-monitor" aria-pressed="true"><svg class="ico" aria-hidden="true"><use href="#i-monitor"/></svg>监测中心</button>
+  <button id="nav-training" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#i-chart"/></svg>模型训练</button>
+  <a href="/admin" target="_blank" rel="noopener">管理后台</a></nav>
+  <span id="connection" class="online">连接中</span>
+  <button id="profile" aria-haspopup="dialog" aria-label="驾驶员档案" title="驾驶员档案"><i><svg class="ico" aria-hidden="true"><use href="#i-user"/></svg></i><span id="profile-name">访客模式</span><svg class="ico" aria-hidden="true"><use href="#i-down"/></svg></button>
+</div></header>
+<dialog id="profile-dialog" aria-labelledby="profiles-title">
+  <h2 id="profiles-title">驾驶员档案</h2>
+  <div id="profile-fields">
+  <p id="driver-note" role="status"></p>
+  <label for="driver-select">选择驾驶员</label>
+  <select id="driver-select"><option value="">访客模式</option></select>
+  <section id="face-panel" hidden>
+    <strong id="face-title">录入人脸</strong>
+    <p id="face-help">开启摄像头即可录入，也可上传本人或已获同意的单人正面照。仅保存人脸特征。</p>
+    <input id="photo" type="file" accept="image/jpeg,image/png,image/webp" hidden>
     <div class="actions">
-      <button data-action="toggle_driving">切换行驶/停车</button>
-      <button data-action="calibrate">校准</button>
-      <button data-action="ack">我没事</button>
-      <button data-action="pause" id="btn-pause">暂停</button>
+      <button id="capture-profile" class="primary" hidden>摄像头录入</button>
+      <button id="choose-photo">上传照片</button>
+      <button id="remove-photo" hidden>移除人脸特征</button>
+      <button id="delete-driver" hidden>删除驾驶员</button>
     </div>
-  </header>
-
-  <main>
-    <section class="video-card">
-      <div id="alert-banner" class="banner normal">正常</div>
-      <img id="live" src="/video" alt="实时画面">
-      <div class="video-foot">
-        <span id="face-state">人脸 --</span>
-        <span id="warn" class="warn"></span>
-        <span id="event-count">0 事件</span>
-      </div>
-    </section>
-
-    <aside class="side">
-      <div class="kpi big">
-        <div class="kpi-head"><span>疲劳指数</span><span id="fatigue-level" class="badge">正常</span></div>
-        <div class="kpi-value"><span id="fatigue-score">0</span><small>/100</small></div>
-        <div class="bar"><i id="fatigue-bar"></i></div>
-        <div class="kpi-sub"><span id="fatigue-msg">正常</span><span id="closed">闭眼 0.0s</span></div>
-      </div>
-
-      <div class="grid2">
-        <div class="kpi"><span class="label">PERCLOS</span><span id="perclos" class="value">0%</span></div>
-        <div class="kpi"><span class="label">EAR</span><span id="ear" class="value">0.00</span></div>
-        <div class="kpi"><span class="label">心率</span><span id="hr" class="value">--</span><small id="hr-q"></small></div>
-        <div class="kpi"><span class="label">分心</span><span id="distraction" class="value">0.0s</span></div>
-      </div>
-
-      <div class="panel">
-        <div class="panel-title">行为</div>
-        <div class="tags">
-          <span id="tag-phone" class="tag">打电话</span>
-          <span id="tag-drink" class="tag">喝水</span>
-          <span id="tag-smoke" class="tag">抽烟</span>
-          <span id="tag-presence" class="tag">离位</span>
-          <span id="tag-emergency" class="tag danger">无反应</span>
-        </div>
-        <div class="panel-sub"><span id="gaze">视线 front</span><span id="yawns">哈欠 0 / 点头 0</span></div>
-      </div>
-
-      <div class="panel">
-        <div class="panel-title">系统</div>
-        <div class="sys-row"><span>光照质量</span><span id="quality">--</span></div>
-        <div class="sys-row"><span>姿态</span><span id="pose">--</span></div>
-        <div class="sys-row"><span>无反应计时</span><span id="still">0.0s</span></div>
-      </div>
-    </aside>
-  </main>
-
-  <section class="lower">
-    <div class="panel chart-panel">
-      <div class="panel-title">实时指标 <span class="muted">最近 30 秒</span></div>
-      <div class="chart-wrap"><canvas id="liveChart"></canvas></div>
-    </div>
-    <div class="panel events-panel">
-      <div class="panel-title">事件日志</div>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>时间</th><th>等级</th><th>事件</th><th>证据</th></tr></thead>
-          <tbody id="event-body"></tbody>
-        </table>
-      </div>
-    </div>
+    <small id="photo-status" role="status"></small>
   </section>
+  <label class="auto-row"><input id="auto-id" type="checkbox">自动识别驾驶员</label>
+  <small id="auto-hint">开启摄像头、导入或重播视频时比对已录入的人脸，无法确认时使用访客模式。</small>
+  <div class="actions"><button id="register-driver">＋ 注册驾驶员</button><button id="driver-history" disabled>检测记录</button><button class="primary" id="profile-close">完成</button></div>
+  </div>
+  <form id="driver-form" hidden>
+    <h3 id="registration-title">注册驾驶员</h3>
+    <label for="driver-name">姓名或昵称</label>
+    <input id="driver-name" placeholder="请输入不重复的名称" maxlength="32" required>
+    <p id="registration-status" role="status"></p>
+    <div class="actions">
+      <button type="button" id="close-registration">返回档案</button>
+      <button class="primary" id="save-driver">仅注册姓名</button>
+    </div>
+  </form>
+</dialog>
+  <dialog id="ai-dialog" aria-labelledby="ai-title">
+    <div class="ai-heading"><h2 id="ai-title">AI 检测总结</h2><span>本地 Qwen 2.5 · 3B</span></div>
+    <p id="ai-source"></p>
+    <div id="ai-text" role="status"></div>
+    <div id="ai-facts"></div>
+    <p>总结依据主告警日志生成。动作提示可能有误，请结合视频核实。</p>
+    <div class="actions"><button id="close-ai" class="primary">关闭</button></div>
+  </dialog>
+  <dialog id="records" aria-labelledby="records-title">
+    <h2 id="records-title">检测记录</h2>
+    <p id="records-name"></p>
+    <div id="records-list"></div>
+    <div class="actions"><button id="close-records">关闭</button></div>
+  </dialog>
+  <dialog id="cam-dialog" aria-labelledby="cam-title">
+    <h2 id="cam-title">本机摄像头</h2>
+    <p id="cam-info">使用当前浏览器所在电脑的摄像头，不采集声音。</p>
+    <video id="cam-preview" autoplay playsinline muted></video>
+    <select id="cam-devices" aria-label="选择摄像头" hidden></select>
+    <p id="cam-status" role="status"></p>
+    <small>开始后，画面将发送到 DMS 后端，已连接的监测页面也能看到。仅保存事件日志，不保存摄像头录像或截图。切到后台将停止采集。</small>
+    <div class="actions">
+      <button id="cam-retry" hidden>重新连接</button>
+      <button id="cam-cancel">取消</button>
+      <button id="cam-start" class="primary" disabled>开始检测</button>
+    </div>
+  </dialog>
+  <dialog id="import-dialog" aria-labelledby="import-title">
+    <form id="import-form">
+      <h2 id="import-title">导入视频</h2>
+      <p id="import-owner"></p>
+      <label id="drop-area">
+        <strong id="file-label">点击选择视频，或拖放到此处</strong>
+        <span>MP4 · MOV · AVI · MKV · WebM　最多 512 MB</span>
+        <input type="file" id="clip" accept=".mp4,.avi,.mov,.mkv,.webm" aria-label="选择视频">
+      </label>
+      <p role="status" id="import-status"></p>
+      <div class="actions">
+        <button type="button" id="cancel-import">取消</button>
+        <button class="primary" id="start-import" disabled>导入并检测</button>
+      </div>
+    </form>
+  </dialog>
 
+
+<main class="wrap" id="monitor">
+ <div class="titlebar">
+   <div class="voice-controls"><h1>监测中心</h1>
+     <button id="voice-toggle" aria-pressed="true">语音已开</button>
+     <button id="voice-test">试听</button>
+   </div>
+   <div class="actions">
+     <button id="ai-current" class="summary-button" disabled><svg class="ico" aria-hidden="true"><use href="#i-spark"/></svg>本次 AI 总结</button>
+     <button id="open-camera"><svg class="ico" aria-hidden="true"><use href="#i-camera"/></svg><span>开启摄像头</span></button>
+     <button id="open-import" class="primary"><svg class="ico" aria-hidden="true"><use href="#i-upload"/></svg>导入视频</button>
+   </div>
+ </div>
+ <div class="layout">
+  <div class="col-main">
+  <section class="panel camera">
+   <div class="panel-title">
+     <h2><svg class="ico" aria-hidden="true"><use href="#i-camera"/></svg>监测画面</h2>
+     <span class="current-driver"><svg class="ico" aria-hidden="true"><use href="#i-user"/></svg>当前驾驶员：<strong id="run-owner">等待识别</strong></span>
+     <span id="alert-banner" class="banner normal">正常</span>
+   </div>
+   <div class="player" id="player">
+    <div class="stage">
+      <img id="live" src="/video" alt="驾驶员实时检测画面">
+      <canvas id="remote-view" hidden aria-label="驾驶员检测画面"></canvas>
+      <video id="local-view" hidden muted autoplay playsinline aria-label="本机摄像头预览"></video>
+      <span id="cam-off" hidden>摄像头已停止</span>
+      <span id="play-status">准备中</span><span id="chip-fps">-- FPS</span>
+      <span id="chip-calib" class="hidden">校准中</span>
+      <span id="face-state">人脸 --</span><span id="chip-quality">光照 --</span>
+      <div id="warn" role="status"></div>
+      <button id="play-again" hidden>↻ 重新播放</button>
+    </div>
+    <div class="transport">
+      <button id="cam-stop" hidden>停止摄像头</button>
+      <button id="view-mode" hidden>本地预览</button>
+      <button data-action="pause" id="btn-pause">暂停</button>
+      <button id="replay" title="从头重播" aria-label="重播"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg></button>
+      <progress id="timeline" value="0" max="1" aria-label="视频进度"></progress>
+      <span id="timecode"></span><button id="fullscreen" aria-label="全屏" title="全屏"><svg class="ico" aria-hidden="true"><use href="#i-full"/></svg></button>
+    </div>
+   </div>
+   <div role="alert" id="replay-error" hidden></div>
+   <div class="toolbar">
+     <span id="source-name">正在加载…</span>
+     <button data-action="toggle_driving" title="切换行驶和停车"><svg class="ico" aria-hidden="true"><use href="#i-car"/></svg><span id="chip-driving">行驶中</span><svg class="ico" aria-hidden="true"><use href="#i-down"/></svg></button>
+     <button data-action="calibrate"><svg class="ico" aria-hidden="true"><use href="#i-target"/></svg>重新校准</button>
+     <button data-action="ack"><svg class="ico" aria-hidden="true"><use href="#i-ok"/></svg>我没事</button>
+   </div>
+  </section>
+  <section class="panel trends">
+    <div class="panel-title"><h2><svg class="ico" aria-hidden="true"><use href="#i-chart"/></svg>指标趋势</h2><span class="muted">最近 30 秒</span></div>
+    <div class="chart-wrap"><canvas id="liveChart"></canvas></div>
+  </section>
+  </div>
+  <aside>
+   <section class="panel status">
+    <div class="panel-title"><h2><svg class="ico" aria-hidden="true"><use href="#i-pulse"/></svg>驾驶状态</h2><span id="fatigue-level" class="badge">正常</span></div>
+    <div class="instruments">
+     <div class="gauge">
+       <svg viewBox="0 0 200 172" aria-hidden="true">
+         <g id="gauge-scale"></g>
+         <g id="gauge-pointer"><circle cx="100" cy="20" r="8" fill="#182948" stroke="white" stroke-width="3"/></g>
+         <text x="30" y="169">0</text><text x="154" y="169">100</text>
+       </svg>
+       <div><strong id="fatigue-score">0</strong><span>疲劳指数</span></div>
+     </div>
+     <div class="measurements">
+       <div><svg class="ico" aria-hidden="true"><use href="#i-heart"/></svg><span id="hr-label">心率估算</span><strong id="hr">--</strong></div><small id="hr-q"></small>
+       <div><svg class="ico" aria-hidden="true"><use href="#i-eye"/></svg>闭眼时长<strong id="closed">0 s</strong></div>
+       <div><svg class="ico" aria-hidden="true"><use href="#i-clock"/></svg>分心时长<strong id="distraction">0 s</strong></div>
+     </div>
+    </div>
+    <div class="hr-wave-box">
+      <div class="hr-wave-head"><span>实时心率波形</span><span id="hr-wave-tag" class="muted">rPPG · POS</span></div>
+      <canvas id="hr-wave" aria-label="实时心率波形"></canvas>
+    </div>
+    <div class="figures">
+      <div><span>闭眼占比</span><strong id="perclos">0%</strong></div>
+      <div><span>眼睛开合度</span><strong id="ear">--</strong></div>
+      <div title="本次检测累计哈欠次数"><span>哈欠次数</span><strong id="yawns">0</strong></div>
+      <div title="本次检测累计点头次数"><span>点头次数</span><strong id="nods">0</strong></div>
+    </div>
+   </section>
+   <section class="panel behaviors">
+    <div class="panel-title"><h2><svg class="ico" aria-hidden="true"><use href="#i-scan"/></svg>行为识别</h2><span id="gaze">视线 --</span></div>
+    <div class="tags"><div class="behavior"><svg class="ico" aria-hidden="true"><use href="#i-phone"/></svg><span id="tag-phone" class="tag">打电话</span></div>
+<div class="behavior"><svg class="ico" aria-hidden="true"><use href="#i-smartphone"/></svg><span id="tag-play-phone" class="tag">玩手机</span></div>
+<div class="behavior"><svg class="ico" aria-hidden="true"><use href="#i-eye"/></svg><span id="tag-side-look" class="tag">左右看</span></div>
+<div class="behavior"><svg class="ico" aria-hidden="true"><use href="#i-drink"/></svg><span id="tag-drink" class="tag">喝水</span></div>
+<div class="behavior"><svg class="ico" aria-hidden="true"><use href="#i-smoke"/></svg><span id="tag-smoke" class="tag">抽烟</span></div>
+<div class="behavior"><svg class="ico" aria-hidden="true"><use href="#i-seat"/></svg><span id="tag-presence" class="tag">离位</span></div>
+<div class="behavior"><svg class="ico" aria-hidden="true"><use href="#i-alarm"/></svg><span id="tag-emergency" class="tag">无反应</span></div></div>
+    <div class="detail"><span id="pose"></span><span>静止 <b id="still">--</b></span></div>
+   </section>
+   <section class="panel attention">
+    <div class="panel-title"><h2><svg class="ico" aria-hidden="true"><use href="#i-target"/></svg>注意力热力图</h2><span id="attn-front-pct" class="attn-badge">前方注视 --</span></div>
+    <div class="attn-body">
+      <div class="attn-canvas-wrap"><canvas id="attn-heat" aria-label="注意力热力图"></canvas></div>
+      <div class="attn-legend"><span>低</span><i></i><span>视线停留密度 · 高</span></div>
+      <div class="attn-stats">
+        <span>前方 <b id="attn-front">--</b></span>
+        <span>两侧 <b id="attn-side">--</b></span>
+        <span>仪表/中控 <b id="attn-down">--</b></span>
+        <span>当前 <b id="attn-now">--</b></span>
+      </div>
+    </div>
+   </section>
+  </aside>
+ </div>
+ <section class="panel events">
+   <div class="panel-title"><h2><svg class="ico" aria-hidden="true"><use href="#i-list"/></svg>事件日志</h2><span id="event-count">0 条</span></div>
+   <div id="event-body"></div>
+ </section>
+</main>
+<main class="wrap" id="training" hidden>
+ <div class="titlebar"><h1>模型训练</h1></div>
+ <div class="train-choices" id="train-dataset" role="group" aria-label="检测类别">
+   <button data-task="cigdet" aria-pressed="true">香烟</button>
+   <button data-task="smoke" aria-pressed="false">烟雾</button>
+   <button data-task="phone" aria-pressed="false">手机</button>
+   <button data-task="cup" aria-pressed="false">水杯</button>
+   <button data-task="bottle" aria-pressed="false">水瓶</button>
+ </div>
   <section class="lower">
     <div class="panel chart-panel">
       <div class="panel-title">
-        <span>训练对比 <span class="muted">baseline vs 增强 vs 小目标</span></span>
-        <select id="train-dataset">
-          <option value="cigdet">cigdet（香烟）</option>
-          <option value="smoke">smoke</option>
+        <span id="train-title">香烟训练对比</span>
+        <select id="train-metric" aria-label="训练指标">
+          <option value="map">平均精度 mAP</option>
+          <option value="precision">精确率 Precision</option>
+          <option value="recall">召回率 Recall</option>
+          <option value="f1">F1 分数</option>
+          <option value="box_loss">定位损失 Box</option>
+          <option value="cls_loss">分类损失 Cls</option>
+          <option value="dfl_loss">分布焦点损失 DFL</option>
         </select>
       </div>
       <div id="train-status" class="muted">尚未训练</div>
       <div class="chart-wrap"><canvas id="trainChart"></canvas></div>
       <div id="train-summary" class="train-summary"></div>
+      <div id="train-note" class="muted"></div>
     </div>
     <div class="panel">
       <div class="panel-title">数据增强预览</div>
@@ -106,7 +268,12 @@
     </div>
   </section>
 
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+</main>
+  <script src="/static/chart.umd.min.js"></script>
+  <script src="/static/registration.js"></script>
+  <script src="/static/camera.js"></script>
+  <script src="/static/voice.js"></script>
+  <script src="/static/summary.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>

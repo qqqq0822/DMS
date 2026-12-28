@@ -1,33 +1,17 @@
-"""Phone / drinking / smoking behaviour heuristics.
-
-Phone: hand near the ear (or a detected cell phone near the ear).
-Drinking: hand near the mouth with a bottle/cup, or sustained hand-to-mouth.
-Smoking: an optional custom cigarette detector, or repeated short hand-to-mouth
-contacts. The latter two are deliberately labelled "suspected": a single RGB
-camera cannot reliably distinguish them from eating, scratching, etc.
-"""
-
-from __future__ import annotations
-
+"""Single-person webcam gestures. Object evidence disambiguates face touches."""
 from collections import deque
 from dataclasses import dataclass
 
 import numpy as np
-
-from perception.face import FaceResult
-from perception.hands import HandResult
-from perception.objects import ObjectResult
-from perception.quality import QualityResult
-
-RIGHT_EAR = 234
-LEFT_EAR = 454
-MOUTH_TOP = 13
-MOUTH_BOTTOM = 14
+from perception.smoke_cue import supports_tip
 
 
 @dataclass
 class BehaviorState:
     phone_level: int = 0
+    looking_phone: bool = False      # 兼容旧接口，与 playing_phone 同步
+    playing_phone: bool = False      # 检出手机且不满足通话条件
+    calling: bool = False            # 贴耳打电话中
     phone_duration: float = 0.0
     drink_suspected: bool = False
     drink_duration: float = 0.0
@@ -37,164 +21,211 @@ class BehaviorState:
     message: str = ""
 
 
+def box_distance(obj, point):
+    """Pixel distance to the nearest point on a detected object."""
+    x1, y1, x2, y2 = obj.box
+    x, y = point
+    return float(np.hypot(max(x1 - x, x - x2, 0), max(y1 - y, y - y2, 0)))
+
+
+class BothHandsReminder:
+    """Visibility only. The webcam does not measure steering wheel contact."""
+    def __init__(self, confirm_sec=.4, grace_sec=.2):
+        self.confirm_sec = confirm_sec
+        self.grace_sec = grace_sec
+        self.since = self.last = None
+        self.active = False
+
+    def update(self, t, count, driving):
+        if not driving or count != 2 or (self.last is not None and t - self.last > self.grace_sec):
+            self.since = self.last = None
+            self.active = False
+        if driving and count == 2:
+            if self.since is None:
+                self.since = t
+            self.last = t
+            self.active = t - self.since >= self.confirm_sec
+        return self.active
+
+
 class BehaviorEstimator:
-    def __init__(self, cfg: dict) -> None:
+    def __init__(self, cfg):
         self.phone_cfg = cfg["phone"]
         self.beh_cfg = cfg["behavior"]
         self.suspend_below = cfg.get("suspend_below", 30)
-        self.phone_since = None
-        self.drink_since = None
+        self.reset()
+
+    def reset(self):
+        self.contacts = deque()
         self.mouth_contact = False
-        self.contact_times: deque = deque()
+        self.action = ""
+        self.start = self.last_seen = None
+        self.last_cig = None
+        self.last_grip = None
+        self.mouth_open = False
         self.state = BehaviorState()
 
-    def update(
-        self,
-        t: float,
-        face: FaceResult,
-        hand: HandResult,
-        objects: ObjectResult,
-        quality: QualityResult,
-    ) -> BehaviorState:
+    def update(self, t, face, hand, objects, quality, body=None, *, pose_ready=True):
         if not face.detected or face.landmarks is None or quality.score < self.suspend_below:
-            self._reset()
+            self.reset()
             return self.state
 
+        cfg = self.beh_cfg
         lm = face.landmarks
         fw = max(float(face.face_width), 1.0)
-        bbox = face.bbox or (0, 0, 1, 1)
-        face_cx = (bbox[0] + bbox[2]) / 2.0
-        mouth = (lm[MOUTH_TOP] + lm[MOUTH_BOTTOM]) / 2.0
-
-        d_ear = 999.0
-        d_mouth = 999.0
-        if hand.detected and hand.landmarks is not None and hand.wrist is not None:
-            ear_idx = RIGHT_EAR if hand.wrist[0] < face_cx else LEFT_EAR
-            ear = lm[ear_idx]
-            pts = [hand.wrist, hand.index_tip, hand.middle_tip]
-            d_ear = min(float(np.linalg.norm(p - ear)) for p in pts) / fw
-            d_mouth = min(float(np.linalg.norm(p - mouth)) for p in pts) / fw
-
-        phone_near_ear = False
-        if objects.phone is not None:
-            ear = lm[RIGHT_EAR] if objects.phone.center[0] < face_cx else lm[LEFT_EAR]
-            phone_near_ear = (
-                float(np.linalg.norm(objects.phone.center - ear)) / fw < 0.9
-            )
-
-        cup_near_mouth = False
-        for obj in (objects.cup, objects.bottle):
-            if obj is None:
+        mouth = (lm[13] + lm[14]) / 2
+        ears = (lm[234], lm[454])
+        points = list(body.wrists) if body else []
+        # Include BOTH hands (primary hand may be the right hand resting while the
+        # left hand holds the phone). Finger landmarks separate finger contact
+        # from a wrist merely passing near a dashboard-mounted phone.
+        finger_pts = []
+        for h in (hand, getattr(hand, "second", None)):
+            if h is None or not h.detected:
                 continue
-            if float(np.linalg.norm(obj.center - mouth)) / fw < 0.7:
-                cup_near_mouth = True
-                break
+            if h.landmarks is not None and len(h.landmarks) >= 21:
+                finger_pts.extend(h.landmarks[[4, 5, 8, 9, 12, 13, 16, 20]])
+            else:
+                finger_pts.extend(p for p in (h.index_tip, h.middle_tip) if p is not None)
+            points.extend(p for p in (h.wrist, h.index_tip, h.middle_tip) if p is not None)
+        points.extend(finger_pts)
 
-        cig_near_mouth = False
-        if objects.cigarette is not None:
-            # A smoke plume box can be large: accept it if its centre is inside
-            # an expanded face region or it overlaps the face/hand area.
-            cig_near_mouth = self._near_face(objects.cigarette, face, fw)
+        def distance(target):
+            return min((float(np.linalg.norm(p - target)) / fw for p in points), default=999.)
 
-        # --- phone ---
-        # A hand holding a cigarette near the mouth/ear looks like a phone
-        # posture; suppress the phone label when a cigarette is detected.
-        phone_cond = (
-            d_ear < self.phone_cfg["hand_ear_dist"] or phone_near_ear
-        ) and not cig_near_mouth
-        if phone_cond:
-            if self.phone_since is None:
-                self.phone_since = t
-            phone_duration = t - self.phone_since
-        else:
-            self.phone_since = None
-            phone_duration = 0.0
+        def held(obj):
+            return any(box_distance(obj, p) < 0.35 * fw for p in points)
 
-        if phone_duration >= self.phone_cfg["duration_sec"]:
-            phone_level = 2
-        elif phone_duration >= 1.0:
-            phone_level = 1
-        else:
-            phone_level = 0
+        near_mouth = distance(mouth) < cfg["mouth_dist"]
+        near_lips = distance(mouth) <= cfg.get("smoke_open_hand_dist", .24)
+        # Hysteresis on inner lip opening: real cigarette holding barely parts
+        # the lips (gap/fw ~0.08 in test1), whereas talking/yawning opens much wider.
+        lip_gap = float(np.linalg.norm(lm[14] - lm[13])) / fw
+        if not self.mouth_open and (
+            lip_gap >= cfg.get("mouth_open_gap_enter", .115)
+            or float(face.mar) >= cfg.get("mouth_open_mar_enter", .30)
+        ):
+            self.mouth_open = True
+        elif self.mouth_open and (
+            lip_gap <= cfg.get("mouth_open_gap_exit", .09)
+            and float(face.mar) <= cfg.get("mouth_open_mar_exit", .22)
+        ):
+            self.mouth_open = False
+        if near_mouth and not self.mouth_contact and (
+            not self.contacts or t - self.contacts[-1] >= cfg.get("contact_gap_sec", 1.)
+        ):
+            self.contacts.append(t)
+        self.mouth_contact = near_mouth
+        while self.contacts and self.contacts[0] < t - cfg["smoke_window_sec"]:
+            self.contacts.popleft()
 
-        # --- hand-to-mouth contacts ---
-        mouth_cond = d_mouth < self.beh_cfg["mouth_dist"]
-        if mouth_cond and not self.mouth_contact:
-            self.contact_times.append(t)
-        self.mouth_contact = mouth_cond
+        phone = objects.phone
+        action = ""
+        if phone is not None:
+            x1, y1, x2, y2 = phone.box
+            # The palm may hide the lower half of a slim handset. Require a
+            # tall object at the ear and a wrist below it on the same side.
+            grip = (phone.conf >= .32 and y2-y1 > max(.45*fw, 1.25*(x2-x1))
+                    and body is not None and any(
+                        (p[0]-mouth[0]) * (phone.center[0]-mouth[0]) > 0
+                        and p[1] > phone.center[1] and box_distance(phone, p) < .62*fw
+                        for p in body.wrists))
+            # Fingers can hide the earpiece. Allow a lower box top only for
+            # a narrow upright handset alongside the cheek, never a wide back.
+            upright = x2-x1 <= .56*fw and y2-y1 >= max(.45*fw, 1.35*(x2-x1))
+            gap = self.phone_cfg.get("call_ear_dist", .08) * fw
+            near_ears = []
+            for ear in ears:
+                if abs(phone.center[0] - mouth[0]) <= .25*fw:
+                    continue
+                dx = abs(phone.center[0] - ear[0])
+                if ((dx <= .30*fw and box_distance(phone, ear) <= gap)
+                        or (upright and dx <= .34*fw and x1-gap <= ear[0] <= x2+gap
+                            and y1-.16*fw <= ear[1] <= y2-.25*fw)):
+                    near_ears.append(ear)
+            # A clear side-on phone touching the ear can hide the whole hand.
+            edge_on = upright and phone.conf >= .65 and any(
+                box_distance(phone, ear) <= gap for ear in near_ears)
+            supported = edge_on or held(phone) or grip or any(
+                distance(ear) < self.phone_cfg["hand_ear_dist"] for ear in near_ears
+            )
+            tracked = (self.action == "call" and self.last_grip is not None
+                       and t - self.last_grip <= 1.5 and phone.conf >= .45)
+            if near_ears and supported:
+                self.last_grip = t
+            action = "call" if near_ears and (supported or tracked) else "screen"
 
-        while self.contact_times and self.contact_times[0] < t - self.beh_cfg["smoke_window_sec"]:
-            self.contact_times.popleft()
-        smoke_contacts = len(self.contact_times)
+        # The wrist can extend beyond a tilted cup when its rim covers the lips.
+        cup = any(obj is not None and box_distance(obj, mouth) < .2 * fw and (
+            held(obj) or (box_distance(obj, mouth) == 0 and obj.box[2]-obj.box[0] > .45*fw
+                          and any(box_distance(obj, p) < .55*fw for p in points)))
+            for obj in (objects.cup, objects.bottle))
+        cig = objects.cigarette
+        prop = objects.smoke_prop
+        prop_near = (not self.mouth_open and prop is not None and (
+                     np.linalg.norm(prop[0]-mouth) <= .4*fw or
+                     any(supports_tip(prop, lm[i], fw, .27) for i in (61, 291)))
+                     and (objects.prop_at_fingers or objects.prop_model_score > 0))
+        # Cigarette box cross-check: a low-conf box on lips/teeth without a hand
+        # nearby is not enough; wide-open mouth needs tight hand contact + high conf.
+        cig_ok = False
+        if cig is not None and box_distance(cig, mouth) < 0.4 * fw:
+            if self.mouth_open:
+                cig_ok = cig.conf >= cfg.get("smoke_open_cig_conf", .55) and near_lips
+            elif near_mouth:
+                cig_ok = cig.conf >= cfg.get("smoke_cig_hand_conf", .40)
+            else:
+                cig_ok = cig.conf >= cfg.get("smoke_cig_solo_conf", .55)
+        if not action and cup:
+            action = "drink"
+        if not action and (prop_near or cig_ok):
+            action = "smoke"
+            self.last_cig = t
+        elif (not action and self.state.smoke_suspected and near_mouth
+              and self.last_cig is not None
+              and t - self.last_cig <= cfg["smoke_hand_hold_sec"]):
+            # Fingers may hide a small prop. A touch alone cannot start a label.
+            action = "smoke"
 
-        if mouth_cond:
-            if self.drink_since is None:
-                self.drink_since = t
-            drink_duration = t - self.drink_since
-        else:
-            self.drink_since = None
-            drink_duration = 0.0
+        # Hold a confirmed label over a brief dropout, without advancing the timer.
+        # Use the SAME grace for dropout hold and timer-resume continuity, otherwise
+        # a gap longer than normal grace but shorter than phone grace resets the timer.
+        grace = cfg.get("grace_sec", 0.4)
+        if self.action in ("call", "screen"):
+            grace = max(grace, self.phone_cfg.get("phone_grace_sec", 0.5))
+        if not action and self.last_seen is not None and t - self.last_seen <= grace:
+            return self.state
+        if action != self.action or self.last_seen is None or t - self.last_seen > grace:
+            self.start = t
+        self.action = action
+        self.last_seen = t if action else None
+        duration = t - self.start
 
-        smoke_suspected = bool(
-            cig_near_mouth
-            or (smoke_contacts >= self.beh_cfg["smoke_contacts"] and not cup_near_mouth)
+        state = BehaviorState(smoke_contacts=len(self.contacts))
+        if action in ("call", "screen"):
+            state.phone_duration = duration
+            confirm = (self.phone_cfg["call_confirm_sec"] if action == "call"
+                       else self.phone_cfg.get("play_confirm_sec", 0.4))
+            state.phone_level = 2 if duration >= self.phone_cfg["duration_sec"] else int(duration >= confirm)
+            if state.phone_level:
+                state.looking_phone = action == "screen"
+                state.playing_phone = action == "screen"
+                state.calling = action == "call"
+                state.message = "玩手机" if state.playing_phone else "打电话"
+        elif action == "drink":
+            state.drink_duration = duration
+            if duration >= cfg["drink_sec"]:
+                state.drink_suspected = True
+                state.message = "疑似喝水"
+        elif action == "smoke" and duration >= cfg.get("smoke_sec", 0.35):
+            state.smoke_suspected = True
+            state.message = "疑似抽烟"
+        state.evidence = (
+            f"手机 {phone is not None} | 杯瓶近嘴 {cup} | 香烟 {cig is not None} | "
+            f"手部点 {len(points)} | 俯仰 {face.pitch:.0f}° | 持续 {duration:.1f}s"
         )
-        drink_suspected = bool(
-            drink_duration >= self.beh_cfg["drink_sec"]
-            and (cup_near_mouth or not smoke_suspected)
-        )
-
-        message = ""
-        if phone_level > 0:
-            message = "打电话"
-        elif drink_suspected:
-            message = "疑似喝水"
-        elif smoke_suspected:
-            message = "疑似抽烟"
-
-        evidence = (
-            f"手-耳 {d_ear:.2f} | 手-嘴 {d_mouth:.2f} | "
-            f"手机 {'Y' if phone_near_ear else 'N'} | "
-            f"杯瓶 {'Y' if cup_near_mouth else 'N'} | "
-            f"香烟 {'Y' if cig_near_mouth else 'N'}"
-        )
-        self.state = BehaviorState(
-            phone_level=phone_level,
-            phone_duration=float(phone_duration),
-            drink_suspected=drink_suspected,
-            drink_duration=float(drink_duration),
-            smoke_suspected=smoke_suspected,
-            smoke_contacts=int(smoke_contacts),
-            evidence=evidence,
-            message=message,
-        )
-        return self.state
-
-    @staticmethod
-    def _near_face(obj, face, fw: float) -> bool:
-        """True if the object centre/box falls in the driver's face+hand region."""
-        if face.bbox is None:
-            return False
-        fx1, fy1, fx2, fy2 = face.bbox
-        bw, bh = fx2 - fx1, fy2 - fy1
-        ex1 = fx1 - 0.6 * bw
-        ex2 = fx2 + 0.6 * bw
-        ey1 = fy1 - 0.2 * bh
-        ey2 = fy2 + 1.0 * bh
-
-        x1, y1, x2, y2 = obj.box
-        cx, cy = (x1 + x2) / 2.0, (y1 + y2) / 2.0
-        if ex1 <= cx <= ex2 and ey1 <= cy <= ey2:
-            return True
-
-        ix1, iy1 = max(x1, ex1), max(y1, ey1)
-        ix2, iy2 = min(x2, ex2), min(y2, ey2)
-        inter = max(0.0, ix2 - ix1) * max(0.0, iy2 - iy1)
-        union = (x2 - x1) * (y2 - y1) + (ex2 - ex1) * (ey2 - ey1) - inter
-        return (inter / union) > 0.02 if union > 0 else False
-
-    def _reset(self) -> None:
-        self.phone_since = None
-        self.drink_since = None
-        self.mouth_contact = False
-        self.state = BehaviorState()
+        if action == "smoke" and prop_near:
+            support = "指尖靠近" if objects.prop_at_fingers else f"整帧复检 {objects.prop_model_score:.2f}"
+            state.evidence += f" | 嘴边细长物 · {support}"
+        self.state = state
+        return state

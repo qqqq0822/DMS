@@ -43,9 +43,11 @@ class EmergencyEstimator:
         self.pitch_since = None
         self.roll_since = None
         self.ack_until = -1.0
+        self.tilt_since = None
         self.state = EmergencyState()
 
     def acknowledge(self, t: float) -> None:
+        self.tilt_since = None
         self.ack_until = t + self.cfg["acknowledge_cooldown_sec"]
         self.still_since = None
         self.face_lost_since = None
@@ -54,6 +56,7 @@ class EmergencyEstimator:
         print("[emergency] acknowledged by driver")
 
     def reset(self) -> None:
+        self.tilt_since = None
         self.still_since = None
         self.face_lost_since = None
         self.prev_hand = None
@@ -70,6 +73,7 @@ class EmergencyEstimator:
         driving: bool,
         fatigue: FatigueState,
         vitals: VitalsState,
+        body=None,
     ) -> EmergencyState:
         if not driving:
             self.reset()
@@ -142,6 +146,14 @@ class EmergencyEstimator:
             risks.append("歪头")
         if vitals.abnormal:
             risks.append("心率异常")
+        tilt = body.shoulder_tilt if body else None
+        if tilt is not None and tilt >= self.cfg.get("tilt_deg", 24):
+            if self.tilt_since is None:
+                self.tilt_since = t
+            if t - self.tilt_since >= self.cfg.get("tilt_sec", 2):
+                risks.append("身体倾斜")
+        else:
+            self.tilt_since = None
         risk_count = len(risks)
 
         # --- escalation ---
@@ -157,16 +169,18 @@ class EmergencyEstimator:
             still_duration >= self.cfg["still_l2_sec"] and risk_count >= 1
         ):
             level = 2
-        elif still_duration >= self.cfg["still_l1_sec"]:
+        elif still_duration >= self.cfg["still_l1_sec"] and risk_count:
+            level = 1
+        elif "身体倾斜" in risks:
             level = 1
         else:
             level = 0
 
         messages = {
             0: "",
-            1: "请保持清醒",
+            1: "持续身体倾斜" if "身体倾斜" in risks else "请保持清醒",
             2: "检测到长时间无反应",
-            3: "紧急：驾驶员可能失去意识",
+            3: "长时间未检测到人脸" if not face.detected else "持续异常姿态，请确认状态",
         }
         evidence = (
             f"静止 {still_duration:.1f}s | 人脸丢失 {face_lost_duration:.1f}s | "

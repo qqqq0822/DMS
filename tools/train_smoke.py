@@ -1,4 +1,4 @@
-"""Train YOLO11 on the smoke/cigarette dataset: baseline vs augmented.
+"""Train YOLO11 on a DMS detection dataset: baseline vs augmented.
 
 Examples:
     python tools/train_smoke.py --data data/datasets/smoke/data.yaml --mode both
@@ -86,21 +86,21 @@ def train_one(
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument(
-        "--data", default=str(ROOT / "data" / "datasets" / "smoke" / "data.yaml")
-    )
+    parser.add_argument("--data", help="defaults to data/datasets/<prefix>/data.yaml")
     parser.add_argument("--model", default="yolo11s.pt")
     parser.add_argument("--epochs", type=int, default=80)
     parser.add_argument("--imgsz", type=int, default=640)
     parser.add_argument("--batch", type=int, default=16)
     parser.add_argument("--device", default="0")
-    parser.add_argument("--prefix", default="smoke", help="run name prefix, e.g. smoke or cigdet")
+    parser.add_argument("--prefix", default="smoke", help="smoke, cigdet, phone, cup or bottle")
     parser.add_argument(
         "--mode",
         choices=["baseline", "aug", "both", "small", "all"],
         default="both",
     )
     args = parser.parse_args()
+    if not args.data:
+        args.data = str(ROOT / "data" / "datasets" / args.prefix / "data.yaml")
 
     if not Path(args.data).exists():
         print(f"data.yaml not found: {args.data}")

@@ -9,6 +9,17 @@ import cv2
 import numpy as np
 
 
+def output_size(w, h, width, height, automatic):
+    """Fit explicit bounds or use a taller canvas for portrait recordings."""
+    if w <= 0 or h <= 0:
+        return width, height
+    if automatic:
+        scale = (height * 2 if h > w else height) / h
+    else:
+        scale = min(width / w, height / h)
+    return tuple(max(2, round(n * scale / 2) * 2) for n in (w, h))
+
+
 class FrameSource:
     def __init__(
         self,
@@ -16,6 +27,7 @@ class FrameSource:
         width: int = 640,
         height: int = 480,
         loop: bool = True,
+        automatic: bool = False,
     ) -> None:
         self.width = int(width)
         self.height = int(height)
@@ -50,7 +62,15 @@ class FrameSource:
             self.fps = float(fps) if fps and fps > 1.0 else 30.0
             self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, self.width)
             self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, self.height)
+            if self.kind == "camera":
+                # Best effort: supported capture backends keep only one frame.
+                self.cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
             self.frame_count = 0
+
+        self.width, self.height = output_size(
+            self.cap.get(cv2.CAP_PROP_FRAME_WIDTH), self.cap.get(cv2.CAP_PROP_FRAME_HEIGHT),
+            self.width, self.height, automatic,
+        )
 
     def read(self) -> Tuple[Optional[np.ndarray], float, int]:
         ret, frame = self.cap.read()

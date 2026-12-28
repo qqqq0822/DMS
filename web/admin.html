@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>管理后台 · DMS</title>
+<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/admin.css">
+<script defer src="/static/registration.js"></script>
+<script defer src="/static/summary.js"></script>
+<script defer src="/static/admin.js"></script>
+</head>
+<body>
+<header><div class="shell bar"><strong><span>DMS</span> 管理后台</strong><a href="/">← 返回监测中心</a></div></header>
+<main class="shell">
+<div class="bar heading"><h1>驾驶员管理</h1><div class="actions"><button id="refresh">刷新</button><button class="primary" id="create">＋ 注册驾驶员</button></div></div>
+<div class="stats">
+<div>全部驾驶员<b id="total">—</b></div><div>已录入人脸<b id="known">—</b></div><div>待录入人脸<b id="pending">—</b></div>
+</div>
+<p role="status" id="notice"></p>
+<section class="box" style="margin-top:18px">
+  <details><summary>整次驾驶 AI 总结 · 最近 50 次</summary>
+  <div id="trips">正在读取…</div></details>
+</section>
+<div class="layout">
+<section class="box"><h2>驾驶员列表</h2>
+<div class="filters"><input type="search" id="search" placeholder="搜索姓名或昵称" aria-label="搜索驾驶员">
+<select id="filter" aria-label="筛选人脸状态"><option value="">全部状态</option><option value="yes">已录入</option><option value="no">待录入</option></select></div>
+<div id="people"></div></section>
+<section class="box"><div id="empty">选择驾驶员查看档案和检测记录</div>
+<div id="detail" hidden>
+<div class="bar"><h2 id="person"></h2><div class="actions"><button id="rename">重命名</button><button id="remove">移除人脸</button><button id="del">删除驾驶员</button></div></div>
+<p id="hint"></p><a href="/" id="capture">到监测中心录入人脸 →</a>
+<div class="bar records"><h2>检测记录</h2><button id="history-toggle" aria-controls="history" aria-expanded="false" hidden>查看历史记录</button></div>
+<div id="history"></div></div></section>
+</div>
+</main>
+<dialog id="rename-dialog" aria-labelledby="rename-title"><form id="rename-form">
+<h2 id="rename-title">重命名驾驶员</h2>
+<p>修改姓名或昵称后，已录入的人脸和检测记录都会保留。</p>
+<label for="rename-name">姓名或昵称</label>
+<input id="rename-name" required maxlength="32" autofocus autocomplete="off" aria-describedby="rename-error">
+<p id="rename-error" class="error" role="alert"></p>
+<div class="actions"><button type="button" id="rename-cancel">取消</button><button class="primary" id="rename-save">保存</button></div>
+</form></dialog>
+<dialog id="register"><form id="new-form"><h2>注册驾驶员</h2>
+<label for="name">姓名或昵称</label><input id="name" required maxlength="32" autofocus placeholder="请输入不重复的名称">
+<p id="problem" role="alert"></p>
+<div class="actions"><button type="button" id="cancel">取消</button><button class="primary" id="save">注册</button></div></form></dialog>
+<dialog id="summary"><div class="bar"><h2>AI 总结</h2><button id="close">关闭</button></div><p id="source"></p><div id="report"></div></dialog>
+</body></html>

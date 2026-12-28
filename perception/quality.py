@@ -34,10 +34,10 @@ class QualityAnalyzer:
         self.clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
 
     def _score_gray(self, gray: np.ndarray):
-        luma = float(gray.mean())
-        over = float(np.mean(gray > 250))
-        under = float(np.mean(gray < 20))
-        contrast = float(gray.std())
+        mean, std = cv2.meanStdDev(gray)
+        luma, contrast = float(mean[0, 0]), float(std[0, 0])
+        over = cv2.countNonZero(cv2.compare(gray, 250, cv2.CMP_GT)) / gray.size
+        under = cv2.countNonZero(cv2.compare(gray, 20, cv2.CMP_LT)) / gray.size
 
         score = 100.0
         if luma < self.cfg["luma_dark"]:

@@ -1,4 +1,17 @@
-# 烟雾 / 香烟检测训练
+# DMS 目标检测训练
+
+## 手机、水杯、水瓶
+
+在项目目录和 DMS 虚拟环境中运行以下命令。准备脚本从 Ultralytics 发布的 COCO 2017 标签中筛选手机（67）、杯子（41）和瓶子（39），从 COCO 的 S3 存储下载相应图片，保留原始训练集和验证集的划分。每个单类别数据集各有 48 张训练图和 16 张验证图，包含负样本。杯子和瓶子类别不限于盛水容器。
+
+```bash
+python tools/prepare_objects.py
+for kind in phone cup bottle; do
+  python tools/train_smoke.py --prefix "$kind" --mode both --model yolo11n.pt --epochs 12 --batch 8 --imgsz 416 --device 0
+done
+```
+
+训练页从 `data/runs/<类别>_<方案>/results.csv` 读取结果。按最高 mAP50 所在轮次汇总，F1 使用同一轮的精确率与召回率计算。三组小样本实验用于验证训练流程，不能代表车内场景的检测效果。实时检测仍使用原有权重。重新运行同名实验前请备份原结果。
 
 ## 数据集
 

@@ -36,7 +36,7 @@ class VitalsEstimator:
         if result.valid:
             message = f"心率 {result.hr:.0f} bpm"
         else:
-            message = "心率 --"
+            message = self.rppg.status
 
         self.state = VitalsState(
             hr=float(result.hr),
